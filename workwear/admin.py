@@ -209,7 +209,7 @@ class OtherItemAdmin(admin.ModelAdmin):
         'employee_link', 
         'quantity_display', 
         'issue_date', 
-        'notes_display',        # ✅ Примечания
+        'notes_display',
         'created_by_name', 
         'is_active_badge', 
         'created_at'
@@ -225,10 +225,11 @@ class OtherItemAdmin(admin.ModelAdmin):
         'employee__last_name',
         'employee__first_name',
         'employee__patronymic',
-        'notes',                 # ✅ Поиск по примечаниям
+        'notes',
         'created_by__username',
     ]
-    readonly_fields = ['created_at', 'updated_at', 'created_by']
+    # ✅ Убрали created_by из readonly_fields
+    readonly_fields = ['created_at', 'updated_at']
     date_hierarchy = 'issue_date'
     ordering = ['-created_at']
     
@@ -240,6 +241,7 @@ class OtherItemAdmin(admin.ModelAdmin):
             'fields': ('notes', 'is_active')
         }),
         ('Служебная информация', {
+            # ✅ created_by теперь редактируемое
             'fields': ('created_by', 'created_at', 'updated_at'),
             'classes': ('collapse',)
         }),
@@ -292,7 +294,8 @@ class OtherItemAdmin(admin.ModelAdmin):
     is_active_badge.short_description = 'Статус'
     
     def save_model(self, request, obj, form, change):
-        if not change and not obj.created_by:
+        # ✅ Автора ставим только если поле пустое
+        if not obj.created_by:
             obj.created_by = request.user
         super().save_model(request, obj, form, change)
 
@@ -313,20 +316,21 @@ class WorkwearItemAdmin(admin.ModelAdmin):
         'issue_date', 
         'expiration_date', 
         'get_status_display_colored',
-        'is_ordered_display',      # ✅ Новое поле
-        'created_by_name',         # ✅ Бонус: автор
+        'is_ordered_display',
+        'created_by_name',
     ]
     list_filter = [
         'category', 
         'is_active', 
-        'is_ordered',              # ✅ Фильтр по заказу
+        'is_ordered',
         'employee__department', 
-        'name'
+        'name',
+        'created_by',   # ✅ добавим фильтр по автору
     ]
-    search_fields = ['name__name', 'employee__last_name', 'employee__first_name']
+    search_fields = ['name__name', 'employee__last_name', 'employee__first_name', 'created_by__username']
+    # ✅ Убрали created_by из readonly_fields
     readonly_fields = ['created_at', 'updated_at', 'ordered_at']
     date_hierarchy = 'expiration_date'
-    # list_editable = ['is_ordered']
     
     fieldsets = (
         ('Основная информация', {
@@ -338,14 +342,14 @@ class WorkwearItemAdmin(admin.ModelAdmin):
         ('Сроки', {
             'fields': ('issue_date', 'expiration_date')
         }),
-        ('Заказ', {                              # ✅ Новая секция
+        ('Заказ', {
             'fields': ('is_ordered', 'ordered_at')
         }),
         ('Дополнительно', {
             'fields': ('is_active', 'notes')
         }),
-        ('Даты', {
-            'fields': ('created_at', 'updated_at'),
+        ('Служебная информация', {   # ✅ добавили секцию с created_by
+            'fields': ('created_by', 'created_at', 'updated_at'),
             'classes': ('collapse',)
         }),
     )
@@ -392,11 +396,14 @@ class WorkwearItemAdmin(admin.ModelAdmin):
     
     # ✅ Автоматически устанавливаем дату заказа при изменении флага
     def save_model(self, request, obj, form, change):
-        # Если флаг изменился на True и дата ещё не установлена
+        # ✅ Автора ставим только если поле пустое
+        if not obj.created_by:
+            obj.created_by = request.user
+        
+        # Автоматически устанавливаем дату заказа при изменении флага
         if obj.is_ordered and not obj.ordered_at:
             from django.utils import timezone
             obj.ordered_at = timezone.now()
-        # Если флаг сняли — очищаем дату
         elif not obj.is_ordered:
             obj.ordered_at = None
         
